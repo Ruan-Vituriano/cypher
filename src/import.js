@@ -4,7 +4,7 @@ import { parse } from "csv-parse";
 import neo4j from "neo4j-driver";
 import { CSV_PATH, CYPHER_DIR, createDriver, waitForNeo4j } from "./config.js";
 import { loadCypherStatements } from "./cypherLoader.js";
-import { getDatabaseStats } from "./queryService.js";
+import { getDatabaseStats, runCypher } from "./queryService.js";
 
 const BATCH_SIZE = 2000;
 
@@ -162,16 +162,30 @@ async function printDatabaseSummary(driver) {
 }
 
 async function main() {
-  console.log("Lendo e normalizando data/dataset.csv...");
-  const data = await loadNormalizedDataset();
-  console.log(
-    `CSV processado: ${data.stats.rowCount} linhas (${data.stats.skippedRows} ignoradas) -> ` +
-      `${data.tracks.length} faixas unicas, ${data.artists.length} artistas, ${data.genres.length} generos.`
-  );
-
+  const skipIfPopulated = process.argv.includes("--if-empty");
   const driver = createDriver();
   try {
     await waitForNeo4j(driver);
+
+    if (skipIfPopulated) {
+      const [{ total = 0 } = {}] = await runCypher(
+        driver,
+        "MATCH (t:Track) RETURN count(t) AS total"
+      );
+      if (total > 0) {
+        console.log(`Neo4j ja contem ${total} faixas. Pulando importacao (--if-empty).`);
+        await printDatabaseSummary(driver);
+        return;
+      }
+    }
+
+    console.log("Lendo e normalizando data/dataset.csv...");
+    const data = await loadNormalizedDataset();
+    console.log(
+      `CSV processado: ${data.stats.rowCount} linhas (${data.stats.skippedRows} ignoradas) -> ` +
+        `${data.tracks.length} faixas unicas, ${data.artists.length} artistas, ${data.genres.length} generos.`
+    );
+
     await applySchema(driver);
 
     await runInBatches(
