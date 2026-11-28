@@ -53,6 +53,12 @@ Projeto para importar o dataset [`maharshipandya/-spotify-tracks-dataset`](https
    npm run queries
    ```
 
+7. **Abrir o Frontend Web (opcional, recomendado)**:
+   ```bash
+   npm run web
+   ```
+   Acesse `http://localhost:3000` para explorar as 4 consultas, filtrar gêneros, buscar artistas com autocomplete e visualizar o grafo de descoberta de 2º grau.
+
 ## Consultas Cypher
 
 Todas as consultas estão documentadas em [`cypher/queries.cypher`](cypher/queries.cypher) e o schema em [`cypher/01_schema_and_indexes.cypher`](cypher/01_schema_and_indexes.cypher):
