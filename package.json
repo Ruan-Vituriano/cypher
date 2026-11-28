@@ -1,0 +1,17 @@
+{
+  "name": "spotify-neo4j-cypher",
+  "version": "1.0.0",
+  "description": "Importacao do Spotify Tracks Dataset no Neo4j com Node.js e consultas Cypher",
+  "type": "module",
+  "scripts": {
+    "download": "node src/download.js",
+    "import": "node src/import.js",
+    "queries": "node src/queries.js"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "csv-parse": "^5.6.0",
+    "dotenv": "^16.4.7",
+    "neo4j-driver": "^5.28.1"
+  }
+}
