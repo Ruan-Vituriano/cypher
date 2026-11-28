@@ -1,6 +1,5 @@
-import path from "node:path";
-import { CYPHER_DIR, createDriver, toPlainValue, waitForNeo4j } from "./config.js";
-import { loadNamedQueries } from "./cypherLoader.js";
+import { createDriver, waitForNeo4j } from "./config.js";
+import { getActivityQueries, runCypher } from "./queryService.js";
 
 /**
  * Executes a named Cypher query and prints results cleanly to stdout.
@@ -11,31 +10,29 @@ import { loadNamedQueries } from "./cypherLoader.js";
  */
 async function executeAndPrint(driver, title, cypher, params = {}) {
   console.log(`\n=== ${title} ===`);
-  const { records } = await driver.executeQuery(cypher, params);
+  const rawRows = await runCypher(driver, cypher, params);
 
-  if (records.length === 0) {
+  if (rawRows.length === 0) {
     console.log("Nenhum resultado encontrado.");
     return;
   }
 
-  const rows = records.map((record) => {
-    const obj = {};
-    for (const key of record.keys) {
-      const value = toPlainValue(record.get(key));
-      obj[key] =
+  const rows = rawRows.map((row) =>
+    Object.fromEntries(
+      Object.entries(row).map(([key, value]) => [
+        key,
         Array.isArray(value) || (value && typeof value === "object")
           ? JSON.stringify(value)
-          : value;
-    }
-    return obj;
-  });
+          : value,
+      ])
+    )
+  );
 
   console.table(rows);
 }
 
 async function main() {
-  const queriesPath = path.join(CYPHER_DIR, "queries.cypher");
-  const queries = await loadNamedQueries(queriesPath);
+  const queries = await getActivityQueries();
 
   const driver = createDriver();
   try {

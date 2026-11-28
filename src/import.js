@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse } from "csv-parse";
 import neo4j from "neo4j-driver";
-import { CSV_PATH, CYPHER_DIR, createDriver, toPlainValue, waitForNeo4j } from "./config.js";
+import { CSV_PATH, CYPHER_DIR, createDriver, waitForNeo4j } from "./config.js";
 import { loadCypherStatements } from "./cypherLoader.js";
+import { getDatabaseStats } from "./queryService.js";
 
 const BATCH_SIZE = 2000;
 
@@ -155,25 +156,7 @@ async function applySchema(driver) {
  * @param {import("neo4j-driver").Driver} driver
  */
 async function printDatabaseSummary(driver) {
-  const { records } = await driver.executeQuery(`
-    CALL () {
-      MATCH (a:Artist) RETURN 'Artist' AS label, count(a) AS total
-      UNION ALL
-      MATCH (t:Track) RETURN 'Track' AS label, count(t) AS total
-      UNION ALL
-      MATCH (g:Genre) RETURN 'Genre' AS label, count(g) AS total
-      UNION ALL
-      MATCH ()-[r:PERFORMED]->() RETURN 'PERFORMED' AS label, count(r) AS total
-      UNION ALL
-      MATCH ()-[r:IN_GENRE]->() RETURN 'IN_GENRE' AS label, count(r) AS total
-    }
-    RETURN label, total
-  `);
-
-  const summary = records.map((record) => ({
-    entity: record.get("label"),
-    total: toPlainValue(record.get("total")),
-  }));
+  const summary = await getDatabaseStats(driver);
   console.log("\nResumo no Neo4j:");
   console.table(summary);
 }
