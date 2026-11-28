@@ -32,8 +32,8 @@ function handleRoute(fn) {
         /ECONNREFUSED|Could not perform discovery/i.test(error.message);
       res.status(isConnError ? 503 : 500).json({
         error: isConnError
-          ? "Neo4j indisponivel. Verifique se o Docker Desktop e o container 'spotify-neo4j' estao rodando."
-          : error.message,
+          ? "O catálogo musical está temporariamente indisponível. Tente novamente em instantes."
+          : "Não foi possível carregar os dados agora. Tente novamente.",
       });
     }
   };
