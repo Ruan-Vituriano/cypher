@@ -1,11 +1,17 @@
 const state = {
   activeTab: "collaborators",
   bridgesRows: [],
-  bridgesCypher: "",
+};
+
+const STAT_LABELS = {
+  Artist: "Artistas",
+  Track: "Músicas",
+  Genre: "Estilos musicais",
+  PERFORMED: "Participações em faixas",
 };
 
 const el = {
-  status: document.getElementById("neo4j-status"),
+  status: document.getElementById("service-status"),
   refreshBtn: document.getElementById("refresh-btn"),
   statsBar: document.getElementById("stats-bar"),
   alert: document.getElementById("global-alert"),
@@ -17,31 +23,27 @@ const el = {
     playlist: document.getElementById("panel-playlist"),
   },
   collaboratorsResults: document.getElementById("collaborators-results"),
-  collaboratorsCypher: document.getElementById("cypher-collaborators"),
   bridgesFilter: document.getElementById("bridges-filter"),
   bridgesResults: document.getElementById("bridges-results"),
-  bridgesCypher: document.getElementById("cypher-bridges"),
   discoveryForm: document.getElementById("discovery-form"),
   discoveryInput: document.getElementById("discovery-input"),
   suggestions: document.getElementById("artist-suggestions"),
   discoveryGraph: document.getElementById("discovery-graph"),
   discoveryResults: document.getElementById("discovery-results"),
-  discoveryCypher: document.getElementById("cypher-discovery"),
   playlistMode: document.getElementById("playlist-mode"),
   playlistGenre: document.getElementById("playlist-genre"),
   playlistResults: document.getElementById("playlist-results"),
-  playlistCypher: document.getElementById("cypher-playlist"),
 };
 
 /**
- * Fetches JSON from API and surfaces backend error messages cleanly.
+ * Busca dados da API e trata mensagens de erro de forma amigável.
  * @param {string} url
  */
 async function apiGet(url) {
   const response = await fetch(url);
   const payload = await response.json();
   if (!response.ok) {
-    throw new Error(payload.error || `HTTP ${response.status}`);
+    throw new Error(payload.error || "Não foi possível carregar as informações.");
   }
   return payload;
 }
@@ -63,9 +65,16 @@ function createEl(tag, className, text) {
   return node;
 }
 
+function formatGenreLabel(slug) {
+  return String(slug || "")
+    .split("-")
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : ""))
+    .join(" ");
+}
+
 function createTable(headers, rows, renderCell) {
   if (rows.length === 0) {
-    return createEl("div", "empty-state", "Nenhum resultado encontrado para esta consulta.");
+    return createEl("div", "empty-state", "Nenhum resultado encontrado para essa busca.");
   }
 
   const table = document.createElement("table");
@@ -99,7 +108,7 @@ function createTable(headers, rows, renderCell) {
 function createArtistLink(artistName) {
   const btn = createEl("button", "link-btn", artistName);
   btn.type = "button";
-  btn.title = `Descobrir parceiros de 2o grau para ${artistName}`;
+  btn.title = `Descobrir artistas parecidos com ${artistName}`;
   btn.addEventListener("click", () => {
     el.discoveryInput.value = artistName;
     switchTab("discovery");
@@ -108,44 +117,45 @@ function createArtistLink(artistName) {
   return btn;
 }
 
-function createMeter(value, max = 1, decimals = 2) {
-  const pct = Math.max(0, Math.min(100, (Number(value) / max) * 100));
+function createMeter(value, max = 1, suffix = "") {
+  const numeric = Number(value) || 0;
+  const pct = Math.max(0, Math.min(100, (numeric / max) * 100));
   const wrap = createEl("div", "meter");
   const track = createEl("div", "meter-track");
   const fill = createEl("div", "meter-fill");
   fill.style.width = `${pct.toFixed(1)}%`;
   track.appendChild(fill);
   wrap.appendChild(track);
-  wrap.appendChild(
-    createEl("span", "", decimals === 0 ? String(value) : Number(value).toFixed(decimals))
-  );
+  const label = max === 1 ? `${Math.round(pct)}%` : `${Math.round(numeric)}${suffix}`;
+  wrap.appendChild(createEl("span", "", label));
   return wrap;
 }
 
-function createBadges(items) {
+function createBadges(items, formatter = (v) => v) {
   const wrap = createEl("div", "badges");
   for (const item of items || []) {
-    wrap.appendChild(createEl("span", "badge", item));
+    wrap.appendChild(createEl("span", "badge", formatter(item)));
   }
   return wrap;
 }
 
 async function loadStatusAndStats() {
   try {
-    const [{ neo4jUri }, { stats }, { genres }] = await Promise.all([
+    const [, { stats }, { genres }] = await Promise.all([
       apiGet("/api/health"),
       apiGet("/api/stats"),
       apiGet("/api/genres"),
     ]);
 
     el.status.className = "status-pill status-ok";
-    el.status.textContent = `Neo4j conectado (${neo4jUri})`;
+    el.status.textContent = "Catálogo pronto";
     showAlert("");
 
+    const visibleStats = stats.filter((item) => Boolean(STAT_LABELS[item.entity]));
     el.statsBar.replaceChildren(
-      ...stats.map((item) => {
+      ...visibleStats.map((item) => {
         const card = createEl("div", "stat-card");
-        card.appendChild(createEl("div", "stat-label", item.entity));
+        card.appendChild(createEl("div", "stat-label", STAT_LABELS[item.entity]));
         card.appendChild(
           createEl("div", "stat-value", Number(item.total).toLocaleString("pt-BR"))
         );
@@ -155,14 +165,14 @@ async function loadStatusAndStats() {
 
     const hasData = stats.some((item) => item.entity === "Track" && Number(item.total) > 0);
     if (!hasData) {
-      showAlert("O Neo4j esta conectado, mas vazio. Execute 'npm run import' para carregar o dataset.");
+      showAlert("O catálogo ainda está vazio. Aguarde a carga inicial das músicas.");
     }
 
     if (genres.length > 0) {
       const current = el.playlistGenre.value || "pop";
       el.playlistGenre.replaceChildren(
         ...genres.map((g) => {
-          const opt = createEl("option", "", g);
+          const opt = createEl("option", "", formatGenreLabel(g));
           opt.value = g;
           return opt;
         })
@@ -172,7 +182,7 @@ async function loadStatusAndStats() {
     return true;
   } catch (error) {
     el.status.className = "status-pill status-error";
-    el.status.textContent = "Neo4j offline";
+    el.status.textContent = "Catálogo indisponível";
     el.statsBar.replaceChildren();
     showAlert(error.message);
     return false;
@@ -180,17 +190,16 @@ async function loadStatusAndStats() {
 }
 
 async function loadCollaborators() {
-  const { cypher, rows } = await apiGet("/api/queries/collaborators");
-  el.collaboratorsCypher.textContent = cypher;
+  const { rows } = await apiGet("/api/queries/collaborators");
   const maxFeats = rows.reduce((acc, r) => Math.max(acc, Number(r.feat_tracks) || 0), 1);
 
   const table = createTable(
-    ["#", "Artista", "Faixas em Feat", "Parceiros Distintos"],
+    ["#", "Artista", "Músicas em parceria", "Parceiros diferentes"],
     rows,
     (row, col, index) => {
       if (col === 0) return index + 1;
       if (col === 1) return createArtistLink(row.artist);
-      if (col === 2) return createMeter(row.feat_tracks, maxFeats, 0);
+      if (col === 2) return createMeter(row.feat_tracks, maxFeats);
       return row.distinct_partners;
     }
   );
@@ -203,34 +212,36 @@ function renderBridges() {
     ? state.bridgesRows.filter(
         (r) =>
           r.artist.toLowerCase().includes(filter) ||
-          (r.genres || []).some((g) => g.toLowerCase().includes(filter))
+          (r.genres || []).some(
+            (g) =>
+              g.toLowerCase().includes(filter) ||
+              formatGenreLabel(g).toLowerCase().includes(filter)
+          )
       )
     : state.bridgesRows;
 
   const table = createTable(
-    ["#", "Artista", "Qtd. Gêneros", "Gêneros"],
+    ["#", "Artista", "Qtd. de estilos", "Estilos musicais"],
     filtered,
     (row, col, index) => {
       if (col === 0) return index + 1;
       if (col === 1) return createArtistLink(row.artist);
       if (col === 2) return row.genre_count;
-      return createBadges(row.genres);
+      return createBadges(row.genres, formatGenreLabel);
     }
   );
   el.bridgesResults.replaceChildren(table);
 }
 
 async function loadBridges() {
-  const { cypher, rows } = await apiGet("/api/queries/genre-bridges");
+  const { rows } = await apiGet("/api/queries/genre-bridges");
   state.bridgesRows = rows;
-  state.bridgesCypher = cypher;
-  el.bridgesCypher.textContent = cypher;
   renderBridges();
 }
 
 /**
- * Renders a radial 2-hop SVG graph: target at center, partners in inner ring,
- * recommended 2nd-degree artists in outer ring.
+ * Desenha o mapa visual de conexões musicais entre o artista escolhido,
+ * seus parceiros diretos e os artistas sugeridos.
  */
 function renderDiscoverySvg(graph) {
   const svg = el.discoveryGraph;
@@ -244,7 +255,7 @@ function renderDiscoverySvg(graph) {
     txt.setAttribute("text-anchor", "middle");
     txt.setAttribute("fill", "#93a4b8");
     txt.setAttribute("font-size", "14");
-    txt.textContent = "Sem conexões de 2º grau para exibir.";
+    txt.textContent = "Nenhuma sugestão encontrada para este artista.";
     svg.appendChild(txt);
     return;
   }
@@ -292,6 +303,12 @@ function renderDiscoverySvg(graph) {
     recommended: "#f59e0b",
   };
 
+  const roleLabels = {
+    target: "Artista escolhido",
+    partner: "Parceiro direto",
+    recommended: "Sugestão para você",
+  };
+
   for (const node of graph.nodes) {
     const pos = positions.get(node.id);
     if (!pos) continue;
@@ -312,7 +329,7 @@ function renderDiscoverySvg(graph) {
     circle.setAttribute("stroke-width", "2");
 
     const title = document.createElementNS(ns, "title");
-    title.textContent = `${node.label} (${node.role})`;
+    title.textContent = `${node.label} — ${roleLabels[node.role] || "Artista"}`;
     g.appendChild(title);
     g.appendChild(circle);
 
@@ -330,14 +347,13 @@ function renderDiscoverySvg(graph) {
 }
 
 async function loadDiscovery(artistName = el.discoveryInput.value.trim() || "Coldplay") {
-  const { cypher, rows, graph } = await apiGet(
+  const { rows, graph } = await apiGet(
     `/api/queries/discovery?artist=${encodeURIComponent(artistName)}`
   );
-  el.discoveryCypher.textContent = cypher;
   renderDiscoverySvg(graph);
 
   const table = createTable(
-    ["#", "Artista Recomendado", "Parceiros em Comum", "Via Parceiros"],
+    ["#", "Artista sugerido", "Parceiros em comum", "Por meio de"],
     rows,
     (row, col, index) => {
       if (col === 0) return index + 1;
@@ -354,27 +370,21 @@ async function loadPlaylist() {
   const genre = el.playlistGenre.value || "pop";
   el.playlistGenre.classList.toggle("hidden", mode === "grouped");
 
-  const { cypher, rows } = await apiGet(
+  const { rows } = await apiGet(
     `/api/queries/playlist?mode=${encodeURIComponent(mode)}&genre=${encodeURIComponent(genre)}`
   );
-  el.playlistCypher.textContent = cypher;
 
   if (mode === "grouped") {
     const table = createTable(
-      ["Gênero", "Qtd. Faixas", "Top Faixas Mais Dançantes"],
+      ["Estilo", "Músicas encontradas", "Mais dançantes"],
       rows,
       (row, col) => {
-        if (col === 0) return createEl("span", "badge", row.genre);
+        if (col === 0) return createEl("span", "badge", formatGenreLabel(row.genre));
         if (col === 1) return row.matching_tracks_count;
         const list = createEl("div", "badges");
         for (const t of (row.top_danceable_tracks || []).slice(0, 5)) {
-          list.appendChild(
-            createEl(
-              "span",
-              "badge",
-              `${t.track_name} (dance ${Number(t.danceability).toFixed(2)})`
-            )
-          );
+          const dancePct = Math.round((Number(t.danceability) || 0) * 100);
+          list.appendChild(createEl("span", "badge", `${t.track_name} (${dancePct}% dançante)`));
         }
         return list;
       }
@@ -384,15 +394,15 @@ async function loadPlaylist() {
   }
 
   const table = createTable(
-    ["#", "Música", "Artistas", "Popularidade", "Energia", "Dançabilidade"],
+    ["#", "Música", "Artistas", "Popularidade", "Energia", "Ritmo dançante"],
     rows,
     (row, col, index) => {
       if (col === 0) return index + 1;
       if (col === 1) return row.track_name;
       if (col === 2) return (row.artists || []).join(", ");
-      if (col === 3) return createMeter(row.popularity, 100, 0);
-      if (col === 4) return createMeter(row.energy, 1, 2);
-      return createMeter(row.danceability, 1, 2);
+      if (col === 3) return createMeter(row.popularity, 100, "/100");
+      if (col === 4) return createMeter(row.energy, 1);
+      return createMeter(row.danceability, 1);
     }
   );
   el.playlistResults.replaceChildren(table);
@@ -487,19 +497,6 @@ function bindEvents() {
 
   el.playlistMode.addEventListener("change", loadPlaylist);
   el.playlistGenre.addEventListener("change", loadPlaylist);
-
-  document.querySelectorAll(".copy-cypher").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const codeEl = document.getElementById(btn.dataset.target);
-      if (!codeEl) return;
-      await navigator.clipboard.writeText(codeEl.textContent);
-      const original = btn.textContent;
-      btn.textContent = "Copiado!";
-      setTimeout(() => {
-        btn.textContent = original;
-      }, 1200);
-    });
-  });
 
   setupAutocomplete();
 }

@@ -3,91 +3,77 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Spotify Tracks × Neo4j Explorer</title>
+    <title>Explorador Musical — Descobertas e Playlists</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <div class="brand">
-          <div class="brand-badge">G</div>
+          <div class="brand-badge" aria-hidden="true">&#9835;</div>
           <div>
-            <h1>Spotify Tracks × Neo4j</h1>
-            <p class="subtitle">Consultas Cypher em grafo de artistas, faixas e gêneros</p>
+            <h1>Explorador Musical</h1>
+            <p class="subtitle">Descubra parcerias, estilos variados e playlists animadas</p>
           </div>
         </div>
 
         <div class="status-group">
-          <span id="neo4j-status" class="status-pill status-loading">Verificando Neo4j...</span>
+          <span id="service-status" class="status-pill status-loading">Carregando catálogo...</span>
           <button id="refresh-btn" class="btn btn-secondary" type="button">Atualizar</button>
         </div>
       </header>
 
-      <section id="stats-bar" class="stats-grid" aria-label="Resumo do grafo"></section>
+      <section id="stats-bar" class="stats-grid" aria-label="Resumo do catálogo"></section>
 
       <div id="global-alert" class="alert hidden" role="alert"></div>
 
-      <nav class="tabs" role="tablist" aria-label="Consultas Cypher">
+      <nav class="tabs" role="tablist" aria-label="Funcionalidades">
         <button class="tab active" data-tab="collaborators" type="button" role="tab">
-          <span class="tab-num">1</span> Maiores Colaboradores
+          <span class="tab-num">1</span> Maiores Parcerias
         </button>
         <button class="tab" data-tab="bridges" type="button" role="tab">
-          <span class="tab-num">2</span> Ponte entre Estilos
+          <span class="tab-num">2</span> Vários Estilos
         </button>
         <button class="tab" data-tab="discovery" type="button" role="tab">
-          <span class="tab-num">3</span> Descoberta de Artistas
+          <span class="tab-num">3</span> Descobrir Artistas
         </button>
         <button class="tab" data-tab="playlist" type="button" role="tab">
-          <span class="tab-num">4</span> Playlist por Energia
+          <span class="tab-num">4</span> Playlist Animada
         </button>
       </nav>
 
       <main class="content">
-        <!-- Tab 1: Maiores Colaboradores -->
+        <!-- Aba 1: Maiores Parcerias -->
         <section id="panel-collaborators" class="panel active">
           <div class="panel-header">
             <div>
-              <h2>Maiores colaboradores (feats)</h2>
-              <p>Artistas com mais músicas compartilhadas com outros artistas e quantidade de parceiros distintos. Clique em um artista para abrir na aba de descoberta.</p>
+              <h2>Maiores parcerias musicais</h2>
+              <p>Artistas que mais gravaram músicas em conjunto com outros cantores ou bandas. Clique em um nome para descobrir artistas parecidos.</p>
             </div>
           </div>
           <div id="collaborators-results" class="table-wrap"></div>
-          <details class="cypher-box">
-            <summary>Ver consulta Cypher executada</summary>
-            <div class="cypher-actions">
-              <button class="btn btn-ghost copy-cypher" data-target="cypher-collaborators" type="button">Copiar Cypher</button>
-            </div>
-            <pre><code id="cypher-collaborators"></code></pre>
-          </details>
         </section>
 
-        <!-- Tab 2: Ponte entre Estilos -->
+        <!-- Aba 2: Vários Estilos -->
         <section id="panel-bridges" class="panel">
           <div class="panel-header">
             <div>
-              <h2>Ponte entre estilos (3+ gêneros)</h2>
-              <p>Artistas com músicas classificadas em 3 ou mais gêneros distintos no grafo.</p>
+              <h2>Artistas de vários estilos</h2>
+              <p>Cantores e bandas que possuem músicas em 3 ou mais estilos musicais diferentes.</p>
             </div>
             <div class="controls">
-              <input id="bridges-filter" class="input" type="search" placeholder="Filtrar artista ou gênero..." />
+              <input id="bridges-filter" class="input" type="search" placeholder="Buscar por artista ou estilo..." />
             </div>
           </div>
           <div id="bridges-results" class="table-wrap"></div>
-          <details class="cypher-box">
-            <summary>Ver consulta Cypher executada</summary>
-            <div class="cypher-actions">
-              <button class="btn btn-ghost copy-cypher" data-target="cypher-bridges" type="button">Copiar Cypher</button>
-            </div>
-            <pre><code id="cypher-bridges"></code></pre>
-          </details>
         </section>
 
-        <!-- Tab 3: Descoberta de Artistas -->
+        <!-- Aba 3: Descobrir Artistas -->
         <section id="panel-discovery" class="panel">
           <div class="panel-header">
             <div>
-              <h2>Descoberta de artistas (2º grau)</h2>
-              <p>Artistas que gravaram com parceiros do artista escolhido, mas nunca colaboraram diretamente com ele.</p>
+              <h2>Descobrir novos artistas</h2>
+              <p>Encontre artistas que já gravaram com os parceiros do seu artista favorito, mas nunca fizeram uma música juntos.</p>
             </div>
             <form id="discovery-form" class="controls autocomplete-wrap">
               <div class="input-group">
@@ -96,7 +82,7 @@
                   class="input"
                   type="text"
                   value="Coldplay"
-                  placeholder="Digite um artista (ex: Coldplay, Anitta)"
+                  placeholder="Digite o nome de um artista (ex: Coldplay, Anitta)"
                   autocomplete="off"
                 />
                 <ul id="artist-suggestions" class="suggestions hidden"></ul>
@@ -110,49 +96,34 @@
           <div class="discovery-layout">
             <div class="graph-card">
               <div class="graph-legend">
-                <span class="legend-item"><i class="dot dot-target"></i> Alvo</span>
+                <span class="legend-item"><i class="dot dot-target"></i> Artista escolhido</span>
                 <span class="legend-item"><i class="dot dot-partner"></i> Parceiro direto</span>
-                <span class="legend-item"><i class="dot dot-recommended"></i> Recomendado (2º grau)</span>
+                <span class="legend-item"><i class="dot dot-recommended"></i> Sugestão para você</span>
               </div>
-              <svg id="discovery-graph" class="graph-svg" viewBox="0 0 680 420" aria-label="Grafo de descoberta"></svg>
+              <svg id="discovery-graph" class="graph-svg" viewBox="0 0 680 420" aria-label="Mapa de conexões musicais"></svg>
             </div>
             <div id="discovery-results" class="table-wrap"></div>
           </div>
-
-          <details class="cypher-box">
-            <summary>Ver consulta Cypher executada</summary>
-            <div class="cypher-actions">
-              <button class="btn btn-ghost copy-cypher" data-target="cypher-discovery" type="button">Copiar Cypher</button>
-            </div>
-            <pre><code id="cypher-discovery"></code></pre>
-          </details>
         </section>
 
-        <!-- Tab 4: Playlist por Energia -->
+        <!-- Aba 4: Playlist Animada -->
         <section id="panel-playlist" class="panel">
           <div class="panel-header">
             <div>
-              <h2>Playlist por energia</h2>
-              <p>Faixas de um mesmo gênero com <code>popularity &gt; 80</code> e <code>energy &gt; 0.8</code>, ordenadas pelas mais dançantes.</p>
+              <h2>Playlist animada</h2>
+              <p>Músicas muito populares e cheias de energia, organizadas das mais dançantes para as menos dançantes.</p>
             </div>
             <div class="controls">
               <select id="playlist-mode" class="select">
-                <option value="genre">Por gênero específico</option>
-                <option value="grouped">Agrupada por gênero</option>
+                <option value="genre">Escolher um estilo</option>
+                <option value="grouped">Ver todos os estilos</option>
               </select>
               <select id="playlist-genre" class="select">
-                <option value="pop">pop</option>
+                <option value="pop">Pop</option>
               </select>
             </div>
           </div>
           <div id="playlist-results" class="table-wrap"></div>
-          <details class="cypher-box">
-            <summary>Ver consulta Cypher executada</summary>
-            <div class="cypher-actions">
-              <button class="btn btn-ghost copy-cypher" data-target="cypher-playlist" type="button">Copiar Cypher</button>
-            </div>
-            <pre><code id="cypher-playlist"></code></pre>
-          </details>
         </section>
       </main>
     </div>
