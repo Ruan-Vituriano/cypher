@@ -19,7 +19,28 @@ Projeto para importar o dataset [`maharshipandya/-spotify-tracks-dataset`](https
 - **Node.js 20+** (testado com v24)
 - **Docker** (Docker Desktop / Docker Engine com Docker Compose)
 
-## Passo a passo de execução
+## Como subir tudo com Docker (recomendado)
+
+Com o Docker em execução, um único comando sobe o **Neo4j**, baixa/importa o dataset automaticamente (se o banco ainda estiver vazio) e inicia o **Frontend Web**:
+
+```bash
+docker compose up -d --build
+```
+
+- **Frontend Web**: `http://localhost:3000`
+- **Neo4j Browser**: `http://localhost:7474` (usuário `neo4j`, senha `spotify123`)
+
+Para acompanhar os logs da importação ou dos serviços:
+```bash
+docker compose logs -f importer web
+```
+
+Para executar o runner de consultas Cypher no terminal via container:
+```bash
+docker compose exec web npm run queries
+```
+
+## Passo a passo local (Node.js no host)
 
 1. **Configurar variáveis de ambiente** (opcional — já existe um `.env` padrão para desenvolvimento local):
    ```bash
