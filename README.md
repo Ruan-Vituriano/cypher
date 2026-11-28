@@ -1,90 +1,41 @@
-# Spotify Tracks Dataset no Neo4j (Node.js + Cypher)
+# Explorador Musical (Spotify Tracks + Neo4j)
 
-Projeto para importar o dataset [`maharshipandya/-spotify-tracks-dataset`](https://www.kaggle.com/datasets/maharshipandya/-spotify-tracks-dataset) no **Neo4j** usando **Node.js** e executar consultas **Cypher** sobre colaborações entre artistas, gêneros musicais e características das faixas.
+Aplicação web e pipeline em Node.js que importa o catálogo de músicas do [`Spotify Tracks Dataset`](https://www.kaggle.com/datasets/maharshipandya/-spotify-tracks-dataset) para o **Neo4j** e permite explorar conexões musicais de forma visual e interativa.
 
-## Modelo do Grafo
+## O que a aplicação faz
 
-- **Nós**:
-  - `(:Artist {name})`
-  - `(:Track {track_id, name, album_name, popularity, energy, danceability, duration_ms, explicit, valence, tempo})`
-  - `(:Genre {name})`
-- **Relacionamentos**:
-  - `(:Artist)-[:PERFORMED]->(:Track)`
-  - `(:Track)-[:IN_GENRE]->(:Genre)`
+- **Maiores Parcerias**: lista os artistas com mais músicas gravadas em parceria (`feats`).
+- **Vários Estilos**: encontra artistas que transitam por 3 ou mais estilos musicais diferentes.
+- **Descobrir Artistas**: sugere novos artistas que já gravaram com parceiros do seu artista favorito, mas ainda não trabalharam diretamente com ele (com mapa visual de conexões).
+- **Playlist Animada**: filtra músicas populares e cheias de energia por estilo, ordenadas pelas mais dançantes.
 
-> **Nota sobre o dataset**: no CSV original, uma mesma música (`track_id`) aparece repetida quando pertence a vários gêneros (`track_genre`), e múltiplos artistas vêm separados por `;`. O script de importação deduplica `:Track` por `track_id` e conecta todos os artistas e gêneros correspondentes sem inflar contagens.
+## Como executar com Docker
 
-## Pré-requisitos
+**Pré-requisito**: ter o **Docker** (Docker Desktop ou Docker Engine com Compose) em execução.
 
-- **Node.js 20+** (testado com v24)
-- **Docker** (Docker Desktop / Docker Engine com Docker Compose)
-
-## Como subir tudo com Docker (recomendado)
-
-Com o Docker em execução, um único comando sobe o **Neo4j**, baixa/importa o dataset automaticamente (se o banco ainda estiver vazio) e inicia o **Frontend Web**:
-
-```bash
-docker compose up -d --build
-```
-
-- **Frontend Web**: `http://localhost:3000`
-- **Neo4j Browser**: `http://localhost:7474` (usuário `neo4j`, senha `spotify123`)
-
-Para acompanhar os logs da importação ou dos serviços:
-```bash
-docker compose logs -f importer web
-```
-
-Para executar o runner de consultas Cypher no terminal via container:
-```bash
-docker compose exec web npm run queries
-```
-
-## Passo a passo local (Node.js no host)
-
-1. **Configurar variáveis de ambiente** (opcional — já existe um `.env` padrão para desenvolvimento local):
+1. Na raiz do projeto, execute:
    ```bash
-   cp .env.example .env
+   docker compose up -d --build
    ```
+   Esse comando sobe o banco **Neo4j**, baixa e importa os dados automaticamente na primeira execução e inicia a interface web.
 
-2. **Subir o Neo4j com Docker Compose**:
-   ```bash
-   docker compose up -d
-   ```
-   O Neo4j Browser ficará disponível em `http://localhost:7474` (usuário padrão: `neo4j`, senha padrão: `spotify123`).
+2. Acesse no navegador:
+   - **Aplicação Web**: `http://localhost:3000`
+   - **Neo4j Browser** (opcional): `http://localhost:7474` (usuário `neo4j`, senha `spotify123`)
 
-3. **Instalar dependências Node.js**:
-   ```bash
-   npm install
-   ```
+## Comandos úteis
 
-4. **Baixar o dataset do Kaggle**:
-   ```bash
-   npm run download
-   ```
-   O arquivo será extraído em `data/dataset.csv`.
+- Acompanhar logs da importação e do servidor:
+  ```bash
+  docker compose logs -f importer web
+  ```
+- Executar as consultas Cypher direto no terminal:
+  ```bash
+  docker compose exec web npm run queries
+  ```
+- Parar os containers:
+  ```bash
+  docker compose down
+  ```
 
-5. **Importar para o Neo4j**:
-   ```bash
-   npm run import
-   ```
-
-6. **Executar as consultas Cypher pelo terminal**:
-   ```bash
-   npm run queries
-   ```
-
-7. **Abrir o Frontend Web (opcional, recomendado)**:
-   ```bash
-   npm run web
-   ```
-   Acesse `http://localhost:3000` para explorar as 4 consultas, filtrar gêneros, buscar artistas com autocomplete e visualizar o grafo de descoberta de 2º grau.
-
-## Consultas Cypher
-
-Todas as consultas estão documentadas em [`cypher/queries.cypher`](cypher/queries.cypher) e o schema em [`cypher/01_schema_and_indexes.cypher`](cypher/01_schema_and_indexes.cypher):
-
-1. **Maiores colaboradores**: artistas com maior número de faixas compartilhadas (`feat_tracks`) e parceiros distintos (`distinct_partners`).
-2. **Ponte entre estilos**: artistas com faixas em 3 ou mais gêneros diferentes.
-3. **Descoberta de artistas**: artistas que colaboraram com parceiros do artista informado (`$artistName`, ex.: `'Coldplay'` ou `'Anitta'`), mas nunca gravaram diretamente com ele.
-4. **Playlist por energia**: faixas de um mesmo gênero (`$genre` ou agrupadas por gênero) com `popularity > 80` e `energy > 0.8`, ordenadas por `danceability DESC`.
+As consultas Cypher utilizadas no projeto também podem ser visualizadas em [`cypher/queries.cypher`](cypher/queries.cypher).
