@@ -19,5 +19,49 @@ services:
       retries: 20
       start_period: 15s
 
+  importer:
+    build: .
+    container_name: spotify-importer
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    environment:
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: "${NEO4J_USER:-neo4j}"
+      NEO4J_PASSWORD: "${NEO4J_PASSWORD:-spotify123}"
+    volumes:
+      - ./data:/app/data
+    command: ["sh", "-c", "node src/download.js && node src/import.js --if-empty"]
+    restart: "no"
+
+  web:
+    build: .
+    container_name: spotify-web
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      importer:
+        condition: service_completed_successfully
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: "${NEO4J_USER:-neo4j}"
+      NEO4J_PASSWORD: "${NEO4J_PASSWORD:-spotify123}"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 volumes:
   neo4j_data:
